@@ -1,0 +1,8 @@
+---
+// Starlight override: same markdown rendering, plus "Run" buttons on TS/JS blocks.
+import Default from '@astrojs/starlight/components/MarkdownContent.astro';
+import CodeRunners from '../CodeRunners.svelte';
+---
+
+<Default><slot /></Default>
+<CodeRunners client:idle />

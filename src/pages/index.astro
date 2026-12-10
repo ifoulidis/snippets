@@ -1,0 +1,25 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { getCollection } from 'astro:content';
+import SnippetBrowser, { type SnippetSummary } from '../components/SnippetBrowser.svelte';
+
+const entries = await getCollection('docs', ({ id }) => id.startsWith('snippets/'));
+
+const snippets: SnippetSummary[] = entries
+	.map((e) => ({
+		href: `/${e.id}/`,
+		title: e.data.title,
+		description: e.data.description ?? '',
+		tags: e.data.tags,
+		updated: e.data.lastUpdated instanceof Date ? e.data.lastUpdated.toISOString() : null,
+	}))
+	.sort((a, b) => a.title.localeCompare(b.title));
+---
+
+<StarlightPage frontmatter={{ title: 'Snippets', description: 'Everything worth keeping.', tableOfContents: false }}>
+	<p>
+		New snippet: <a href="/keystatic/collection/snippets/create">open the editor</a>, or drop an
+		<code>.mdx</code> file into <code>src/content/docs/snippets/</code>.
+	</p>
+	<SnippetBrowser client:load {snippets} />
+</StarlightPage>

@@ -1,0 +1,18 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import Sandbox from '../components/Sandbox.svelte';
+
+const starter = `type User = { name: string; tags: string[] };
+
+const users: User[] = [
+  { name: 'Ada', tags: ['math'] },
+  { name: 'Linus', tags: ['kernel', 'git'] },
+];
+
+console.log(users.flatMap((u) => u.tags));
+`;
+---
+
+<StarlightPage frontmatter={{ title: 'Sandbox', description: 'Scratch TypeScript runner.', tableOfContents: false }}>
+	<Sandbox client:only="svelte" code={starter} rows={18} />
+</StarlightPage>

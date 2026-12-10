@@ -1,0 +1,22 @@
+---
+title: Debounce a function
+description: >-
+  Typed debounce helper. Delay calling a function until input stops for N ms,
+  e.g. search-as-you-type, resize handlers, autosave.
+tags:
+  - typescript
+  - utility
+  - timing
+---
+
+```ts
+export function debounce<A extends unknown[]>(fn: (...args: A) => void, ms = 250) {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  return (...args: A) => {
+    clearTimeout(t);
+    t = setTimeout(() => fn(...args), ms);
+  };
+}
+```
+
+Pair with `AbortController` if the debounced call does a fetch, so stale requests get cancelled.
