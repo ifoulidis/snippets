@@ -47,9 +47,10 @@ Locally, Keystatic always uses `local` storage. On the deployed site it switches
 
 1. Push this repo to GitHub.
 2. Locally, set `PUBLIC_KEYSTATIC_GITHUB_REPO=owner/repo` in `.env`, then run `pnpm build && pnpm preview` and open `/keystatic`. Keystatic walks you through creating a GitHub App and writes the `KEYSTATIC_*` secrets into `.env`. (See `.env.example`.)
-3. Add those same env vars to your host.
+3. In Netlify: *Add new site → Import from GitHub* → pick this repo (build settings come from `netlify.toml`). Under *Site configuration → Environment variables*, add the same `PUBLIC_KEYSTATIC_GITHUB_REPO` and `KEYSTATIC_*` values.
+4. In the GitHub App's settings, add `https://<your-site>.netlify.app/api/keystatic/github/oauth/callback` as a callback URL.
 
-Content pages are static; only `/keystatic` and `/api/keystatic` need a server. The adapter is `@astrojs/node` (standalone). For Vercel, Netlify or Cloudflare, swap it in `astro.config.mjs` (one line) for `@astrojs/vercel`, `@astrojs/netlify` or `@astrojs/cloudflare`.
+Content pages are static; only `/keystatic` and `/api/keystatic` run as a Netlify Function (`@astrojs/netlify` adapter).
 
 ## Layout
 

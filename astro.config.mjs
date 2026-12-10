@@ -4,14 +4,13 @@ import starlight from '@astrojs/starlight';
 import svelte from '@astrojs/svelte';
 import react from '@astrojs/react'; // required by the Keystatic admin UI only
 import keystatic from '@keystatic/astro';
-import node from '@astrojs/node';
+import netlify from '@astrojs/netlify';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
 	// Pages are prerendered (static). Only Keystatic's /keystatic admin + API
-	// routes run on the server, which is why an adapter is needed. Swap `node`
-	// for @astrojs/vercel, @astrojs/netlify or @astrojs/cloudflare to match your host.
-	adapter: node({ mode: 'standalone' }),
+	// routes run on the server (as a Netlify Function), which is why an adapter is needed.
+	adapter: netlify(),
 	integrations: [
 		starlight({
 			title: 'Snippets',
