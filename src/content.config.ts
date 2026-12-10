@@ -9,6 +9,8 @@ export const collections = {
 		schema: docsSchema({
 			extend: z.object({
 				tags: z.array(z.string()).default([]),
+				/** Show a Run button under the page's TS/JS code blocks. */
+				runnable: z.boolean().default(false),
 			}),
 		}),
 	}),

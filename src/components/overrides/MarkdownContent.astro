@@ -1,8 +1,11 @@
 ---
-// Starlight override: same markdown rendering, plus "Run" buttons on TS/JS blocks.
+// Starlight override: same markdown rendering, plus "Run" buttons on TS/JS
+// blocks, but only for snippets with `runnable: true` in their frontmatter.
 import Default from '@astrojs/starlight/components/MarkdownContent.astro';
 import CodeRunners from '../CodeRunners.svelte';
+
+const { runnable } = Astro.locals.starlightRoute.entry.data;
 ---
 
 <Default><slot /></Default>
-<CodeRunners client:idle />
+{runnable && <CodeRunners client:idle />}

@@ -17,8 +17,8 @@ They often describe a snippet vaguely ("that thing for retrying fetches", "the p
 
 - New file: `src/content/docs/snippets/<kebab-slug>.mdx`. The slug is the URL. `title` is required.
 - Always write a `description` that says what it does and when to use it, including words someone would search for. Add a few lowercase `tags` and reuse existing ones (`grep -h '^  - ' src/content/docs/snippets/*.mdx | sort | uniq -c`).
-- Use language-tagged code fences. `ts`/`js` blocks automatically get a Run button, so keep them runnable as-is where reasonable.
-- Keep frontmatter compatible with Keystatic (`keystatic.config.ts`): only `title`, `description` and `tags` at the top level, unless both configs are updated together.
+- Use language-tagged code fences. Set `runnable: true` only when the TS/JS can actually do something in a browser on its own (pure logic, `console.log` output, fetch from a public API). Leave it off for code that needs a framework, Node APIs, a database or app context, like Prisma or SvelteKit hooks. It adds a Run button to the page's `ts`/`js` blocks.
+- Keep frontmatter compatible with Keystatic (`keystatic.config.ts`): only `title`, `description`, `tags` and `runnable` at the top level, unless both configs are updated together.
 
 ## Commands
 

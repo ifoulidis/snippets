@@ -27,6 +27,11 @@ export default config({
 					label: 'Tags',
 					itemLabel: (props) => props.value,
 				}),
+				runnable: fields.checkbox({
+					label: 'Runnable',
+					description: 'Show a Run button under the TS/JS code blocks. Only tick this if the code does something on its own in a browser.',
+					defaultValue: false,
+				}),
 				content: fields.mdx({ label: 'Snippet' }),
 			},
 		}),

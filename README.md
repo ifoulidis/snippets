@@ -25,6 +25,7 @@ A snippet is just this:
 title: Debounce a function
 description: What it does and when you'd want it. Phrase it the way you'll search for it.
 tags: [typescript, utility]
+runnable: true   # optional: adds a Run button to ts/js blocks (default false)
 ---
 
 ```ts
@@ -38,7 +39,7 @@ The **description** is what makes things findable later, by the browse filter, b
 
 - **One page per snippet** at `/snippets/<slug>/`. The home page is a Svelte browser with a text filter and tag chips.
 - **Copy button** on every code block (Starlight's Expressive Code).
-- **Run button** under every `ts`/`js` block. It opens an editable sandbox that strips types (Sucrase) and runs the code in a sandboxed iframe with console output. Bare npm imports (`import { z } from 'zod'`) load from esm.sh. Types are *not* checked; "Open in TS Playground" hands the code to the official playground for that. There's also a scratch pad at `/sandbox`.
+- **Run button** under `ts`/`js` blocks on snippets marked `runnable: true` (off by default, so it only shows where the code actually does something). It opens an editable sandbox that strips types (Sucrase) and runs the code in a sandboxed iframe with console output. Bare npm imports (`import { z } from 'zod'`) load from esm.sh. Types are *not* checked; "Open in TS Playground" hands the code to the official playground for that. There's also a scratch pad at `/sandbox`.
 - **Full-text search** across everything (Pagefind, built at `pnpm build`).
 
 ## Editing online (Keystatic GitHub mode)
