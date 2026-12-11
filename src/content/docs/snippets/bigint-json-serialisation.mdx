@@ -1,0 +1,38 @@
+---
+title: Serialise BigInt to JSON
+description: >-
+  Fix "TypeError: Do not know how to serialize a BigInt" from JSON.stringify,
+  e.g. DuckDB, Postgres COUNT or Prisma BigInt columns in API responses. Global
+  toJSON patch, or a scoped replacer.
+tags:
+  - typescript
+  - json
+  - duckdb
+---
+
+DuckDB (and Prisma `BigInt` columns, `pg` COUNTs, etc.) return `bigint`, and `JSON.stringify` throws on it. That breaks `res.json()` / `json()` in Express and SvelteKit.
+
+## Global patch
+
+From Compass (`bigintJson.ts`). Import it once at server start-up. This converts to `Number`, so values above `Number.MAX_SAFE_INTEGER` (2⁵³−1) lose precision. Use `this.toString()` if that's possible.
+
+```ts
+;(BigInt.prototype as unknown as { toJSON: () => number }).toJSON = function () {
+  return Number(this)
+}
+
+console.log(JSON.stringify({ count: 42n }))
+```
+
+## Scoped alternative
+
+If you'd rather not patch a built-in:
+
+```ts
+const json = JSON.stringify({ count: 42n, big: 2n ** 64n }, (_key, value) =>
+  typeof value === 'bigint'
+    ? Number.isSafeInteger(Number(value)) ? Number(value) : value.toString()
+    : value,
+)
+console.log(json)
+```

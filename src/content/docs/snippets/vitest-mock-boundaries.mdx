@@ -1,0 +1,73 @@
+---
+title: Vitest integration tests that mock only the boundaries
+description: >-
+  Vitest setup for testing a sync job: partial vi.mock with importOriginal,
+  vi.hoisted for mock data, a throwing global fetch as a safety net, and
+  resetAllMocks vs clearAllMocks. Keeps business logic real.
+tags:
+  - testing
+  - vitest
+  - typescript
+---
+
+Condensed from Work Notes, *Vitest Integration Testing*.
+
+**`vi.mock` replaces a module, not a function.** Other files that import it get the mock. A call to the same function from *inside* the mocked file still uses the real local binding. So put fetches and writes in their own file and mock that file.
+
+## Partial mock: fake the I/O, keep the logic real
+
+```ts
+vi.mock('../core-functions', async importOriginal => ({
+  ...(await importOriginal<typeof import('../core-functions')>()),
+  getSourceData: vi.fn(),
+  getTargetData: vi.fn(),
+  createRecords: vi.fn(),
+  updateRecords: vi.fn(),
+}))
+```
+
+The real module is still evaluated, so top-level side effects still run.
+
+## Global setup file: safety net
+
+```ts
+// test-setup.ts
+// vi.hoisted, so the value exists before the hoisted vi.mock factory can run
+const testEnv = vi.hoisted(() => ({ env: { API_URL: 'https://example.invalid' } }))
+vi.mock('$lib/env.server', () => testEnv)
+
+vi.mock('$lib/prisma.server', async () => {
+  const { PrismockClient } = await import('prismock') // dynamic import inside a factory is always safe
+  return { prisma: new PrismockClient() }
+})
+
+// Assigned directly rather than vi.stubGlobal, so vi.unstubAllGlobals() can't restore the real fetch
+globalThis.fetch = vi.fn(() => {
+  throw new Error('Real fetch called in a test')
+}) as typeof fetch
+```
+
+```ts
+// in each integration test file
+beforeEach(() => vi.resetAllMocks()) // not clearAllMocks
+afterEach(() => expect(fetch).not.toHaveBeenCalled())
+```
+
+The `afterEach` matters because the code under test may catch errors and turn them into strings, which would swallow an escaped real call.
+
+## Reset levels
+
+| | Call history | Implementation |
+|---|---|---|
+| `clearAllMocks` | wiped | **kept**, so tests leak into each other |
+| `resetAllMocks` | wiped | reset (Vitest 3+: back to the `vi.fn(impl)` impl) |
+| `restoreAllMocks` | | puts `vi.spyOn` originals back |
+
+On Vitest 2, `resetAllMocks` makes the throwing `fetch` return `undefined`, which disarms the safety net. Re-assign it in a `beforeEach` there.
+
+## Other gotchas
+
+- `expect.arrayContaining` allows extra items. Use exact arrays, or add `toHaveLength`.
+- `expect.anything()` doesn't match `undefined`.
+- `mockResolvedValue(obj)` returns the same object to every call. Use a factory if downstream code mutates it.
+- `vi.mocked(fn)` is only a type cast.

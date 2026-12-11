@@ -1,0 +1,65 @@
+---
+title: Branded types (unforgeable)
+description: >-
+  Nominal/branded types in TypeScript keyed by a unique symbol, so a value can
+  only come from your parser or guard function. E.g. validated Email, Cents,
+  IDs, or "data that has passed a dry-run check".
+tags:
+  - typescript
+  - types
+  - validation
+---
+
+Branding turns a plain `string` into, say, an `Email` that only your parser can produce. Keying the brand with a `unique symbol` instead of a string means nothing outside the declaring file can write the brand property, except with an `as` cast. That protects against accidents, not malice.
+
+```ts
+// Branded types let us make unforgeable types, that can only be created via our creator functions (or via `as` and `any`).
+// We use symbols instead of strings to key the brand to help with the unforgeable approach.
+export type Brand<T, Tag extends symbol> = T & Readonly<Record<Tag, true>>
+
+declare const emailTag: unique symbol
+export type Email = Brand<string, typeof emailTag>
+
+export function parseEmail(value: string): Email | null {
+  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value) ? (value as Email) : null
+}
+
+function sendWelcome(to: Email) {
+  console.log('sending to', to)
+}
+
+const email = parseEmail('a@b.co')
+if (email) sendWelcome(email)
+// sendWelcome('a@b.co') // ❌ string is not assignable to Email
+```
+
+A shorter variant with one shared symbol and a string tag, handy when you want many brands quickly:
+
+```ts
+declare const brand: unique symbol
+type Brand<T, B extends string> = T & { readonly [brand]: B }
+
+type BookingId = Brand<string, 'BookingId'>
+type Cents = Brand<number, 'Cents'>
+```
+
+## Brand a pipeline stage, not just a value
+
+From `run-mode.ts` (bearing-hub). Data that has been through dry-run/test-run handling is branded, and the create/update/delete functions only accept the branded type. Raw data can't reach a write by accident. The brander isn't exported, so `handleRunMode` is the only way to get one.
+
+```ts
+declare const _runModeCheckedTag: unique symbol
+export type RunModeChecked<T> = Brand<T, typeof _runModeCheckedTag>
+
+// Not exported so data can't just be branded outside this file - no forging!
+function brandRunModeChecked<T>(data: T[]): RunModeChecked<T[]> {
+  return data as RunModeChecked<T[]>
+}
+
+export type HandleRunModeResult<T> =
+  | { exit: true }
+  | { exit: false; data: RunModeChecked<T[]> }
+
+// Downstream:
+declare function createEmployees(rows: RunModeChecked<Employee[]>): Promise<void>
+```

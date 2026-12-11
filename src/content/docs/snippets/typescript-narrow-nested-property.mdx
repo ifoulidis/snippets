@@ -1,0 +1,31 @@
+---
+title: TypeScript narrowing a nested property
+description: >-
+  Checking obj.prop for null doesn't narrow obj's type when you return obj.
+  Destructure the property, narrow that variable, then rebuild the object so
+  the returned type has the non-null property.
+tags:
+  - typescript
+  - types
+---
+
+From Work Notes (Daily Learning, 2026-11-02). Narrowing `user.crewMember` narrows that property access only. It doesn't change the type of `user`, so the function still returns `User` with a possibly-null `crewMember`.
+
+```ts
+type User = { name: string; crewMember: { id: number } | null }
+
+function requireCrewWrong(user: User) {
+  if (!user.crewMember) throw new Error('No crew')
+  return user // User: crewMember is still `| null`
+}
+
+// ✅ narrow a variable, then rebuild the object from it
+function requireCrew(user: User) {
+  const { crewMember } = user
+  if (!crewMember) throw new Error('No crew')
+  return { ...user, crewMember } // { name: string; crewMember: { id: number } }
+}
+
+const u = requireCrew({ name: 'A', crewMember: { id: 1 } })
+console.log(u.crewMember.id)
+```

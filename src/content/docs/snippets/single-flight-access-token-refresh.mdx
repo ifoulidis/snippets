@@ -1,0 +1,105 @@
+---
+title: Single-flight access token refresh
+description: >-
+  Wrap an OAuth/API token getter so every call in a request shares one token
+  lookup, and parallel 401s share a single refresh instead of stampeding the
+  token endpoint. Includes retry-once-on-401 fetch.
+tags:
+  - typescript
+  - auth
+  - fetch
+  - async
+---
+
+Without this, five parallel requests that all get a 401 fire five refreshes, and with rotating refresh tokens the later ones can invalidate the earlier ones. Here the *promise* is cached, so concurrent callers await the same lookup. `??=` gives you that in one line.
+
+From the NetSuite client (Get Freighted).
+
+```ts
+export type AccessTokenGetter = (opts?: { forceRefresh?: boolean }) => Promise<string>
+
+// Wraps a token source so every call in one request shares one token lookup, and parallel 401s share one refresh.
+export function memoAccessToken(fetchToken: AccessTokenGetter): AccessTokenGetter {
+  let token: Promise<string> | undefined
+  let refreshing: Promise<string> | undefined
+  return opts => {
+    if (!opts?.forceRefresh) return (token ??= fetchToken())
+    refreshing ??= fetchToken({ forceRefresh: true }).finally(() => {
+      refreshing = undefined
+    })
+    token = refreshing
+    return refreshing
+  }
+}
+
+// For a token we've only just been issued, like the one from the login callback: there's nothing to refresh it from.
+export function fixedAccessToken(accessToken: string): AccessTokenGetter {
+  return () => Promise.resolve(accessToken)
+}
+
+// Demo
+let calls = 0
+const getToken = memoAccessToken(async ({ forceRefresh } = {}) => {
+  calls++
+  await new Promise(r => setTimeout(r, 50))
+  return forceRefresh ? 'fresh' : 'cached'
+})
+
+const tokens = await Promise.all([getToken(), getToken(), getToken()])
+const refreshed = await Promise.all([
+  getToken({ forceRefresh: true }),
+  getToken({ forceRefresh: true }),
+])
+console.log(tokens, refreshed, { calls }) // calls === 2
+```
+
+## Retry once on 401
+
+A 401 means the server rejected the token before running anything, so one retry with a fresh token is always safe, even for non-idempotent requests.
+
+```ts
+async function retryIfTokenExpired(
+  url: URL | string,
+  requestConfig?: RequestInit,
+  getAccessToken?: AccessTokenGetter,
+) {
+  const response = await fetch(url, { ...requestConfig, signal: AbortSignal.timeout(60_000) })
+  if (response.status !== 401 || !getAccessToken) return response
+
+  const accessToken = await getAccessToken({ forceRefresh: true })
+  return fetch(url, {
+    ...requestConfig,
+    // A fresh signal: the first one's timer is already running
+    signal: AbortSignal.timeout(60_000),
+    headers: { ...requestConfig?.headers, Authorization: `Bearer ${accessToken}` },
+  })
+}
+```
+
+The Uptick client (FSS) does the same thing inside a retry loop, without spending a retry attempt on it:
+
+```ts
+// One silent re-authorisation for a token the API has already dropped, and it shouldn't eat a retry.
+if (response.status === 401 && !reauthorised) {
+  reauthorised = true
+  clearAccessToken()
+  attempt--
+  continue
+}
+```
+
+Uptick caches its token with an expiry buffer and the same promise trick:
+
+```ts
+const tokenRefreshBufferMs = 5 * 60 * 1000
+
+const getAccessToken = async () => {
+  if (accessToken && now() < tokenExpiresAt - tokenRefreshBufferMs) return success(accessToken)
+
+  pendingToken ??= requestToken().finally(() => {
+    pendingToken = null
+  })
+
+  return pendingToken
+}
+```

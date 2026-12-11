@@ -1,0 +1,73 @@
+---
+title: HTTP retry with backoff and Retry-After
+description: >-
+  Which HTTP status codes are safe to retry, capped exponential backoff, and
+  honouring the Retry-After header. Building blocks for a fetch retry loop
+  against a flaky third-party API (429 rate limits, 502/503/504).
+tags:
+  - typescript
+  - fetch
+  - async
+  - retry
+---
+
+From the Uptick client (FSS). A `null` status means the request never got a response (network error or timeout), and that is retryable too.
+
+```ts
+import { isNotNullish } from '$lib/utility/nullish'
+
+const retryableStatuses = [408, 425, 429, 500, 502, 503, 504]
+
+export const isRetryableStatus = (status: number) => retryableStatuses.includes(status)
+
+const baseRetryDelayMs = 400
+const maxRetryDelayMs = 5_000
+
+export const retryDelayMs = (attempt: number, retryAfterSeconds?: number | null) => {
+  if (isNotNullish(retryAfterSeconds) && retryAfterSeconds > 0) {
+    return Math.min(retryAfterSeconds * 1000, maxRetryDelayMs)
+  }
+
+  return Math.min(baseRetryDelayMs * 2 ** (attempt - 1), maxRetryDelayMs)
+}
+
+// Retry-After can also be an HTTP date; that case falls back to backoff
+export const parseRetryAfterSeconds = (header: string | null) => {
+  if (!header) return null
+
+  const seconds = Number(header)
+  return Number.isFinite(seconds) ? seconds : null
+}
+
+const canRetry = (status: number | null, attempt: number, maxAttempts: number) =>
+  attempt < maxAttempts && (status === null || isRetryableStatus(status))
+```
+
+## The loop shape
+
+```ts
+for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+  let response: Response
+  try {
+    response = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) })
+  } catch (error) {
+    if (!canRetry(null, attempt, maxAttempts)) return failure(error)
+    await sleep(retryDelayMs(attempt))
+    continue
+  }
+
+  if (!response.ok) {
+    if (!canRetry(response.status, attempt, maxAttempts)) return failure(response)
+    await sleep(retryDelayMs(attempt, parseRetryAfterSeconds(response.headers.get('Retry-After'))))
+    continue
+  }
+
+  return success(await response.json())
+}
+```
+
+Notes:
+
+- Create a new `AbortSignal.timeout()` per attempt. A signal from outside the loop is already counting down.
+- Don't retry a zod/parse error: the response will be the same next time. The Jobpac client (Livingstone) uses `exponential-backoff` and rethrows `ZodError` from its `retry` callback for that reason.
+- Read an error body as text once and then try `JSON.parse`, so you never lose the reason when it isn't JSON.

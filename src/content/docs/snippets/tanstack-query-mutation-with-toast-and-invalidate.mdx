@@ -1,0 +1,61 @@
+---
+title: TanStack Query mutation with toast and invalidation
+description: >-
+  A useMutation wrapper that shows an error toast by default, an optional
+  success toast, and invalidates query keys after success, while still running
+  the caller's own onSuccess. Cuts boilerplate from every mutation.
+tags:
+  - react
+  - tanstack-query
+  - typescript
+---
+
+From bearing-hub (`use-app-mutation.ts`), using `sonner` for toasts. Spreading `options` after the default `onError` lets a caller override it. `onSuccess` is merged instead, so invalidation always happens and the caller's handler runs after it.
+
+```tsx
+'use client'
+
+import {
+  type QueryKey,
+  type UseMutationOptions,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query'
+import { toast } from 'sonner'
+
+type AppMutationExtras = {
+  // Omitted for mutations where a toast would be noise, like toggling a row.
+  success?: string
+  invalidate?: QueryKey[]
+}
+
+export function useAppMutation<TData, TError extends { message: string }, TVariables, TContext>(
+  options: UseMutationOptions<TData, TError, TVariables, TContext>,
+  { success, invalidate = [] }: AppMutationExtras = {},
+) {
+  const queryClient = useQueryClient()
+
+  const merged: UseMutationOptions<TData, TError, TVariables, TContext> = {
+    onError: error => toast.error(error.message),
+    ...options,
+    onSuccess: async (...args) => {
+      if (success) toast.success(success)
+
+      await Promise.all(invalidate.map(queryKey => queryClient.invalidateQueries({ queryKey })))
+
+      await options.onSuccess?.(...args)
+    },
+  }
+
+  return useMutation(merged)
+}
+```
+
+Usage with tRPC's options proxy:
+
+```tsx
+const rename = useAppMutation(trpc.project.rename.mutationOptions(), {
+  success: 'Project renamed',
+  invalidate: [trpc.project.list.queryKey()],
+})
+```

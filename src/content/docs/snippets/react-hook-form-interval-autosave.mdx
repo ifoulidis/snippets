@@ -1,0 +1,56 @@
+---
+title: React Hook Form autosave with subscribe
+description: >-
+  Autosave a draft from React Hook Form on an interval without re-rendering on
+  every keystroke. Uses form.subscribe, a pending flag, no overlapping saves,
+  retry on failure and a final flush on unmount.
+tags:
+  - react
+  - react-hook-form
+  - forms
+  - typescript
+---
+
+From Work Notes, *React/Subscribe to React Hook Form*. `subscribe` (RHF 7.55+) runs a callback outside React's render cycle, so watching values doesn't re-render the form. The interval only saves when something changed, never runs two saves at once, re-marks as pending if a save fails, and flushes once on unmount.
+
+```tsx
+const { subscribe, getValues } = useForm<Draft>({ defaultValues })
+const timerId = useRef<number | null>(null)
+
+useEffect(() => {
+  let pending = false
+  let saving = false
+
+  const unsubscribe = subscribe({
+    formState: { values: true, isDirty: true },
+    callback: ({ isDirty }) => {
+      // Skip the reset to defaults after submitting
+      if (isDirty) pending = true
+    },
+  })
+
+  async function saveIfPending() {
+    if (!pending || saving) return
+    pending = false
+    saving = true
+    try {
+      await saveDraft(getValues())
+    } catch (error) {
+      pending = true // Allows for a retry.
+      console.error('Draft save failed', error)
+    } finally {
+      saving = false
+    }
+  }
+
+  timerId.current = window.setInterval(saveIfPending, autosaveMs)
+
+  return () => {
+    if (timerId.current) window.clearInterval(timerId.current)
+    unsubscribe()
+    void saveIfPending()
+  }
+}, [subscribe, getValues])
+```
+
+`pending`, `saving` and the interval live in the effect's closure, so they never go stale and never trigger a render.

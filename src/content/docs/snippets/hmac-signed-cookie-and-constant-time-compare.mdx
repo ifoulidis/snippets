@@ -1,0 +1,78 @@
+---
+title: HMAC-signed cookie and constant-time secret compare
+description: >-
+  Sign a value (e.g. an impersonation or org id cookie) with HMAC so it can't
+  be tampered with, and verify bearer tokens / cron secrets with
+  crypto.timingSafeEqual. Node only.
+tags:
+  - typescript
+  - auth
+  - security
+  - node
+---
+
+Node only (`node:crypto`), so the Run button won't work here.
+
+## Signed value: `value.signature`
+
+From `impersonation.ts` (Prime Innovation). Split on the **last** dot so the value itself may contain dots. `timingSafeEqual` throws on a length mismatch, so check the length first.
+
+```ts
+import { createHmac, timingSafeEqual } from 'node:crypto'
+
+function secret() {
+  const value = process.env.AUTH_SECRET
+  if (!value) throw new Error('AUTH_SECRET is required to sign cookies.')
+  return value
+}
+
+export function sign(value: string) {
+  const mac = createHmac('sha256', secret()).update(value).digest('base64url')
+  return `${value}.${mac}`
+}
+
+export function verify(signed: string): string | null {
+  const dot = signed.lastIndexOf('.')
+  if (dot <= 0) return null
+
+  const value = signed.slice(0, dot)
+  const expected = createHmac('sha256', secret()).update(value).digest()
+  const actual = Buffer.from(signed.slice(dot + 1), 'base64url')
+
+  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
+    return null
+  }
+
+  return value
+}
+
+function readCookie(cookieHeader: string | undefined, name: string) {
+  if (!cookieHeader) return null
+
+  for (const part of cookieHeader.split(';')) {
+    const [key, ...rest] = part.trim().split('=')
+    if (key === name) return decodeURIComponent(rest.join('='))
+  }
+
+  return null
+}
+```
+
+Set it `httpOnly`, `sameSite: 'lax'`, `secure` in production, and give it a `maxAge`. The signature stops tampering but doesn't expire on its own.
+
+## Bearer secret for a cron/webhook endpoint
+
+From the GoodFinch sync endpoint. `===` on strings can leak how many leading characters matched.
+
+```ts
+import { timingSafeEqual } from 'node:crypto'
+
+function isAuthorised(request: Request, secret: string | undefined): boolean {
+  const header = request.headers.get('Authorization')
+  if (!secret || !header?.startsWith('Bearer ')) return false
+
+  const provided = Buffer.from(header.slice('Bearer '.length))
+  const expected = Buffer.from(secret)
+  return provided.length === expected.length && timingSafeEqual(provided, expected)
+}
+```

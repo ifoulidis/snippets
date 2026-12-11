@@ -1,0 +1,35 @@
+---
+title: Node Buffer to ArrayBuffer (correctly)
+description: >-
+  Convert a Node Buffer (e.g. from fs.readFile) to an ArrayBuffer without
+  getting the whole shared memory pool. buf.buffer is not your data. Also why
+  binary data vanishes or bloats in JSON.stringify.
+tags:
+  - typescript
+  - node
+  - binary
+---
+
+From Work Notes (Daily Learning, 2026-10-01). Small Buffers are slices of a shared 8 KB pool, so `buf.buffer` can hold other data around yours. Slice using the offset and length.
+
+```ts
+import { readFile } from 'node:fs/promises'
+
+const buf = await readFile('data.bin')
+const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength)
+```
+
+Often you don't need an `ArrayBuffer` at all: `new Uint8Array(buf)` copies into a plain, unshared view. The same copy fixes TS rejecting a `Buffer` as a `Response` body because it might sit on a `SharedArrayBuffer`:
+
+```ts
+new Response(new Uint8Array(bytes), { headers: { 'Content-Type': contentType } })
+```
+
+## Binary in JSON
+
+```ts
+console.log(JSON.stringify(new ArrayBuffer(4)))          // '{}', the data is silently lost
+console.log(JSON.stringify(new Uint8Array([255, 0, 7]))) // '{"0":255,"1":0,"2":7}', huge bloat
+```
+
+Send it as base64 (`Buffer.from(bytes).toString('base64')`, or `Uint8Array.prototype.toBase64()` where available) or as a raw binary body.

@@ -1,0 +1,64 @@
+---
+title: Date range filtering with an exclusive end (timezone-safe)
+description: >-
+  Filter rows by a user's local date range without timezone bugs: the client
+  sends UTC ISO datetimes for start-of-first-day and start-of-day-after, the
+  server validates with z.iso.datetime() and filters gte/lt. Plus a zod schema
+  for plain calendar dates.
+tags:
+  - typescript
+  - dates
+  - zod
+  - prisma
+---
+
+From Work Notes, *Date Handling/Strategies*.
+
+**Compute the bounds on the client.** It knows the user's timezone and the server may not. Send the start of the first day and the **start of the day after the last day**, as UTC ISO strings.
+
+```ts
+import { addDays, startOfDay } from 'date-fns'
+
+const from = startOfDay(firstDay).toISOString()
+const to = startOfDay(addDays(lastDay, 1)).toISOString() // exclusive
+```
+
+**Validate strictly on the server.** `z.iso.datetime()` requires `Z`. It rejects local times (which would be read as UTC and be 12–13 hours off in NZ) and offsets.
+
+```ts
+import { z } from 'zod'
+
+const range = z.object({ from: z.iso.datetime(), to: z.iso.datetime() })
+
+console.log(z.iso.datetime().safeParse('2020-01-01T06:15:00.123Z').success) // true
+console.log(z.iso.datetime().safeParse('2020-01-01T06:15:00+02:00').success) // false
+console.log(z.iso.datetime().safeParse('2020-01-01T06:15:00').success) // false
+```
+
+**Filter with `lt` on the end.** Sending `23:59:59.999` with `lte` misses anything stored between `.999` and midnight, because Postgres keeps microseconds. An exclusive end has no precision problem, and the same code works for days, weeks and months.
+
+```ts
+where: { createdAt: { gte: new Date(from), lt: new Date(to) } }
+```
+
+## Plain calendar dates
+
+If you only need a date, store it as its parts (e.g. JSON) instead of a midnight timestamp that can shift a day on conversion. The `refine` rejects 31 Feb and similar.
+
+```ts
+import { z } from 'zod'
+
+export const calendarDaySchema = z
+  .object({
+    year: z.number().int().min(1900),
+    month: z.number().int().min(1).max(12),
+    day: z.number().int().min(1).max(31),
+  })
+  .refine(({ year, month, day }) => {
+    const date = new Date(Date.UTC(year, month - 1, day))
+    return date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  }, 'Not a real date.')
+
+console.log(calendarDaySchema.safeParse({ year: 2024, month: 2, day: 29 }).success) // true
+console.log(calendarDaySchema.safeParse({ year: 2025, month: 2, day: 29 }).success) // false
+```

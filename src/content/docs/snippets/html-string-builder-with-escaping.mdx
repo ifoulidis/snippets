@@ -1,0 +1,78 @@
+---
+title: HTML string builder with escaping
+description: >-
+  Build HTML strings safely without a template engine: escapeHtml, attribute
+  maps (boolean/null handling), inline style objects, element and void
+  element helpers. Good for HTML emails and server-rendered snippets.
+tags:
+  - typescript
+  - html
+  - email
+  - utility
+---
+
+From rb-hub's email rendering. Attribute values are escaped, `false`/`null`/`undefined` attributes are dropped, `true` renders as a bare boolean attribute, and camelCase style keys become kebab-case. Children are **not** escaped, so call `escapeHtml` on any user text you pass in.
+
+```ts
+import { isNotNullish } from './nullish'
+import { objectEntries } from './objects'
+import { joinTruthyStrings } from './strings'
+
+export type AttributeValue = string | number | boolean | null | undefined
+export type StyleValue = string | number | null | undefined
+
+const ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+}
+
+export function escapeHtml(value: string): string {
+  return value.replaceAll(
+    /[&<>"']/g,
+    character => ESCAPES[character] ?? character,
+  )
+}
+
+function kebabCase(name: string): string {
+  return name.replaceAll(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)
+}
+
+export function inlineStyle(declarations: Record<string, StyleValue>): string {
+  return objectEntries(declarations)
+    .filter(([, value]) => isNotNullish(value))
+    .map(([property, value]) => `${kebabCase(property)}:${value}`)
+    .join(';')
+}
+
+export function attributes(values: Record<string, AttributeValue>): string {
+  return objectEntries(values)
+    .filter(([, value]) => isNotNullish(value) && value !== false)
+    .map(([name, value]) =>
+      value === true ? name : `${name}="${escapeHtml(String(value))}"`,
+    )
+    .join(' ')
+}
+
+function openingTag(name: string, values: Record<string, AttributeValue>) {
+  return joinTruthyStrings([name, attributes(values)], ' ')
+}
+
+export function element(
+  name: string,
+  values: Record<string, AttributeValue>,
+  children: string | string[] = '',
+): string {
+  const content = Array.isArray(children) ? children.join('') : children
+  return `<${openingTag(name, values)}>${content}</${name}>`
+}
+
+export function voidElement(
+  name: string,
+  values: Record<string, AttributeValue>,
+): string {
+  return `<${openingTag(name, values)} />`
+}
+```

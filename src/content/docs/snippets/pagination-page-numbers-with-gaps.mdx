@@ -1,0 +1,47 @@
+---
+title: Pagination page numbers with gaps
+description: >-
+  Work out which page buttons to show in a pager: first, last, and the pages
+  around the current one, with ellipsis gaps (1 … 4 5 6 … 20). Never shows a
+  gap that hides only one page.
+tags:
+  - typescript
+  - ui
+  - pagination
+---
+
+From rb-hub. Render `'gap'` as `…`. If the gap would stand for a single page, it shows that page instead, since it takes the same space.
+
+For example, page 10 of 20 gives `1 gap 9 10 11 gap 20`, and page 3 of 20 gives `1 2 3 4 gap 20`.
+
+```ts
+import { compareNumericAsc } from '@utility/sort'
+
+export type PageItem = number | 'gap'
+
+const WINDOW = 1
+
+// Always shows the first and last page, plus the pages either side of the current one, with gaps for what is skipped.
+export function paginationItems(page: number, pageCount: number): PageItem[] {
+  if (pageCount < 1) return []
+
+  const shown = new Set<number>([1, pageCount])
+  for (let offset = -WINDOW; offset <= WINDOW; offset++) {
+    const candidate = page + offset
+    if (candidate >= 1 && candidate <= pageCount) shown.add(candidate)
+  }
+
+  const pages = [...shown].toSorted(compareNumericAsc)
+
+  return pages.flatMap((value, index) => {
+    const previous = pages.at(index - 1)
+    if (index === 0 || previous === undefined) return [value]
+
+    const skipped = value - previous - 1
+    if (skipped === 0) return [value]
+    // A gap standing in for one page costs the same room as the page itself.
+    if (skipped === 1) return [value - 1, value]
+    return ['gap' as const, value]
+  })
+}
+```

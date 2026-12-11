@@ -1,0 +1,60 @@
+---
+title: Curried generics for partial type inference (and NoInfer)
+description: >-
+  Pass one type argument explicitly and let TypeScript infer the rest, by
+  splitting a generic function into two calls. Uses const type parameters for
+  literal keys and NoInfer so a typo in an omit list is an error.
+tags:
+  - typescript
+  - generics
+  - types
+---
+
+TypeScript generics are all-or-nothing: you either pass every type argument or let it infer every one. A table column helper needs `T` (the row type) passed explicitly and `K` (the column keys) inferred as a literal union, which you can't get in one call.
+
+```ts
+defineColumns<Transaction>([...])
+// ❌ Expected 2 type arguments, but got 1.
+
+defineColumns([...])
+// ❌ T can't be inferred from untyped `row => ...` callbacks, so it becomes unknown.
+```
+
+Fix: curry it. The first call takes `T`, the second infers `K`. `const K` stops the keys widening to `string`.
+
+```ts
+type Column<T, K extends string = string> = {
+  key: K
+  header: string
+  cell: (row: T, index: number) => unknown
+}
+
+export const defineColumns =
+  <T,>() =>                                            // call 1: you pass T
+  <const K extends string>(columns: Column<T, K>[]) => // call 2: TS infers K
+    columns
+
+type Transaction = { type: string; amount: number }
+
+const columns = defineColumns<Transaction>()([
+  { key: 'type', header: 'Type', cell: row => row.type }, // row is Transaction
+  { key: 'pdf', header: '', cell: () => null },
+])
+// columns: Column<Transaction, 'type' | 'pdf'>[]
+
+export type ColumnKey = (typeof columns)[number]['key'] // 'type' | 'pdf'
+```
+
+## `NoInfer` so a typo errors
+
+Without it, TS treats `'pdff'` as a candidate for `K` too and widens `K` to include it, so the typo compiles.
+
+```ts
+export function omitColumns<T, K extends string>(columns: Column<T, K>[], omit: NoInfer<K>[]) {
+  return columns.filter(column => !omit.includes(column.key))
+}
+
+omitColumns(columns, ['pdf'])
+// omitColumns(columns, ['pdff']) // ❌ '"pdff"' is not assignable to '"type" | "pdf"'
+console.log(omitColumns(columns, ['pdf']).map(c => c.key))
+```

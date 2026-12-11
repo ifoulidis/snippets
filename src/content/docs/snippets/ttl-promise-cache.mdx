@@ -1,0 +1,68 @@
+---
+title: TTL promise cache with size cap
+description: >-
+  Memoise an async function (e.g. a slow DB or warehouse query) for N minutes.
+  Caches the promise so identical concurrent calls share one trip, evicts
+  failures, caps entries with Map insertion order, and clones results.
+tags:
+  - typescript
+  - async
+  - cache
+  - utility
+---
+
+Adapted from `cachedConnection` (Tompkins Wake), which wraps a SQL executor. The original's types are swapped for generics here.
+
+Things it gets right that a naive cache doesn't:
+
+- It caches the **promise**, so two identical requests in flight at once make one call.
+- A rejected promise is evicted, so one failure isn't served for the whole TTL.
+- `Map` keeps insertion order, so `keys().next()` is the oldest entry. Deleting before re-setting moves a refreshed key to the end.
+- `structuredClone` on the way out means a caller sorting or mutating rows can't corrupt the cache.
+- The key must include anything that changes the result, e.g. per-user RLS params, or one user gets another's rows.
+
+```ts
+export function cachedAsync<Args extends unknown[], R>(
+  fn: (...args: Args) => Promise<R>,
+  { ttlMs, maxEntries }: { ttlMs: number; maxEntries: number },
+): (...args: Args) => Promise<R> {
+  const entries = new Map<string, { expiresAt: number; result: Promise<R> }>()
+
+  return (...args) => {
+    const key = JSON.stringify(args)
+    const hit = entries.get(key)
+    if (hit && hit.expiresAt > Date.now()) return hit.result.then(clone)
+
+    const result = fn(...args)
+    entries.delete(key)
+    entries.set(key, { expiresAt: Date.now() + ttlMs, result })
+    // A failed call shouldn't be served from the cache until the TTL runs out
+    result.catch(() => {
+      if (entries.get(key)?.result === result) entries.delete(key)
+    })
+    // Maps keep insertion order, so the first key is the oldest
+    const oldest = entries.keys().next()
+    if (entries.size > maxEntries && !oldest.done) entries.delete(oldest.value)
+
+    return result.then(clone)
+  }
+}
+
+// Each caller gets its own copy, so sorting or editing rows can't change what's cached
+const clone = <T,>(value: T) => structuredClone(value)
+
+// Demo
+let calls = 0
+const slowQuery = cachedAsync(
+  async (sql: string) => {
+    calls++
+    await new Promise(r => setTimeout(r, 50))
+    return [{ sql, n: calls }]
+  },
+  { ttlMs: 15 * 60 * 1000, maxEntries: 200 },
+)
+
+const [a, b] = await Promise.all([slowQuery('select 1'), slowQuery('select 1')])
+a[0].n = 999
+console.log(a, b, await slowQuery('select 1'), { calls }) // calls === 1, b untouched
+```
