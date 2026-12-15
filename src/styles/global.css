@@ -8,26 +8,199 @@
 @source '../components';
 
 @theme {
-	/* Starlight's accent + gray scales are driven by these. */
-	--color-accent-200: var(--color-emerald-200);
-	--color-accent-400: var(--color-emerald-400);
-	--color-accent-600: var(--color-emerald-600);
-	--color-accent-900: var(--color-emerald-900);
-	--color-accent-950: var(--color-emerald-950);
+	/* Starlight's accent + gray scales are driven by these.
+	   Accent: electric blue. Grays: neutral, like Docusaurus (no blue/green tint). */
+	--color-accent-200: #c2d6ff;
+	--color-accent-400: #5b9bff;
+	--color-accent-600: #0a5cff;
+	--color-accent-900: #0b2c7a;
+	--color-accent-950: #061a4d;
+
+	--color-gray-100: #f5f6f7;
+	--color-gray-200: #ebedf0;
+	--color-gray-300: #c4c7cc;
+	--color-gray-400: #8d949e;
+	--color-gray-500: #606770;
+	--color-gray-600: #444950;
+	--color-gray-700: #303846;
+	--color-gray-800: #242526;
+	--color-gray-900: #1b1b1d;
+	--color-gray-950: #121214;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Docusaurus-style look (Infima defaults), on top of Starlight.
+   ───────────────────────────────────────────────────────────── */
+
+/* Dark (Starlight's default theme) */
+:root {
+	--brand-red: #ff4d6a;
+	--hover-overlay: rgba(255, 255, 255, 0.05);
+
+	--sl-color-bg: #1b1b1d;
+	--sl-color-bg-nav: #242526;
+	--sl-color-bg-sidebar: #1b1b1d;
+	--sl-color-hairline: #2f3033;
+	--sl-color-hairline-light: #2f3033;
+	--sl-color-hairline-shade: #121214;
+	--sl-color-text: #e3e3e3;
+	--sl-color-bg-inline-code: rgba(255, 255, 255, 0.06);
+	--sl-color-text-accent: var(--sl-color-accent-high);
+
+	--sl-font: system-ui, -apple-system, 'Segoe UI', Roboto, Ubuntu, Cantarell, 'Noto Sans', sans-serif;
+	--sl-font-mono: SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+	--sl-line-height: 1.65;
+	--sl-nav-height: 3.75rem;
+	--sl-text-h1: 2.5rem;
+	--sl-text-h2: 2rem;
+	--sl-text-h3: 1.5rem;
+}
+
+:root[data-theme='light'] {
+	--brand-red: #e8183c;
+	--hover-overlay: rgba(0, 0, 0, 0.05);
+
+	--sl-color-bg: #ffffff;
+	--sl-color-bg-nav: #ffffff;
+	--sl-color-bg-sidebar: #ffffff;
+	--sl-color-hairline: #dadde1;
+	--sl-color-hairline-light: #ebedf0;
+	--sl-color-hairline-shade: #dadde1;
+	--sl-color-text: #1c1e21;
+	--sl-color-bg-inline-code: rgba(0, 0, 0, 0.05);
+	--sl-color-text-accent: var(--sl-color-accent);
+}
+
+/* Navbar: flat, with a soft shadow instead of a hard border. */
+header.header {
+	border-bottom: 0;
+	box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.1);
+}
+:root:not([data-theme='light']) header.header {
+	box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.5);
+}
+.site-title {
+	color: var(--sl-color-white);
+	font-size: 1.125rem;
+	font-weight: 700;
+	gap: 0.5rem;
+}
+.site-title::before {
+	/* small brand mark: blue square with a red corner */
+	content: '';
+	width: 1.375rem;
+	height: 1.375rem;
+	border-radius: 0.3rem;
+	background: linear-gradient(135deg, var(--sl-color-accent) 0 62%, var(--brand-red) 62% 100%);
+	flex-shrink: 0;
+}
+site-search button[data-open-modal] {
+	border-radius: 999px;
+	background: var(--hover-overlay);
+	border-color: transparent;
+}
+
+/* Sidebar: menu-style links, rounded hover, active item in blue with a red marker. */
+.sidebar-pane {
+	border-inline-end: 1px solid var(--sl-color-hairline);
+}
+nav.sidebar a,
+nav.sidebar summary {
+	border-radius: 0.25rem;
+	transition: background-color 120ms;
+}
+nav.sidebar a {
+	color: var(--sl-color-gray-2);
+	font-weight: 400;
+}
+nav.sidebar a .large,
+nav.sidebar summary .large {
+	font-size: var(--sl-text-base);
+	font-weight: 600;
+	color: var(--sl-color-white);
+}
+nav.sidebar a:hover,
+nav.sidebar summary:hover {
+	background: var(--hover-overlay);
+	color: var(--sl-color-white);
+}
+nav.sidebar a[aria-current='page'],
+nav.sidebar a[aria-current='page']:hover,
+nav.sidebar a[aria-current='page']:focus {
+	background: color-mix(in srgb, var(--sl-color-accent) 10%, transparent);
+	color: var(--sl-color-text-accent);
+	font-weight: 600;
+	box-shadow: inset 3px 0 0 var(--brand-red);
+}
+nav.sidebar a[aria-current='page'] .large {
+	color: var(--sl-color-text-accent);
+}
+nav.sidebar ul ul li {
+	border-inline-start: 0;
+}
+
+/* Page title: no rule under it, Docusaurus-weight heading. */
+.content-panel + .content-panel {
+	border-top: 0;
+}
+.content-panel h1#_top {
+	font-weight: 700;
+	letter-spacing: -0.01em;
+}
+.sl-markdown-content :is(h2, h3, h4) {
+	font-weight: 700;
+}
+
+/* Links: blue, underline only on hover. */
+.sl-markdown-content a:not(:where(.not-content *)) {
+	color: var(--sl-color-text-accent);
+	text-decoration: none;
+}
+.sl-markdown-content a:not(:where(.not-content *)):hover {
+	text-decoration: underline;
+}
+
+/* Inline code: rounded chip with a faint border. */
+.sl-markdown-content :not(pre) > code {
+	border: 1px solid var(--sl-color-hairline-light);
+	border-radius: 0.4rem;
+	padding: 0.1rem 0.3rem;
+	font-size: 0.875em;
+}
+
+/* Table of contents: thin left rule, small text, active item in blue. */
+starlight-toc nav {
+	border-inline-start: 1px solid var(--sl-color-hairline);
+	padding-inline-start: 0.75rem;
+}
+starlight-toc h2 {
+	font-size: var(--sl-text-sm);
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--sl-color-gray-3);
+}
+starlight-toc a {
+	color: var(--sl-color-gray-3);
+}
+starlight-toc a:hover,
+starlight-toc a[aria-current='true'] {
+	color: var(--sl-color-text-accent);
 }
 
 /* "Run" button injected under runnable code blocks (see CodeRunners.svelte). */
 .sl-markdown-content .run-snippet {
-	margin-top: 0.4rem;
+	margin-top: 0.5rem;
 	cursor: pointer;
-	border: 1px solid var(--sl-color-gray-5);
-	border-radius: 0.25rem;
+	border: 1px solid var(--sl-color-hairline);
+	border-radius: 0.4rem;
 	background: transparent;
 	color: var(--sl-color-gray-2);
-	padding: 0.15rem 0.6rem;
+	padding: 0.2rem 0.7rem;
 	font-size: var(--sl-text-xs);
+	font-weight: 600;
+	transition: border-color 120ms, color 120ms;
 }
 .sl-markdown-content .run-snippet:hover {
-	border-color: var(--sl-color-accent);
-	color: var(--sl-color-white);
+	border-color: var(--brand-red);
+	color: var(--brand-red);
 }
