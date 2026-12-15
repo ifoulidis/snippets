@@ -17,6 +17,22 @@ export default defineConfig({
 			description: 'Personal snippet library.',
 			customCss: ['./src/styles/global.css'],
 			lastUpdated: true,
+			// Code blocks styled like Docusaurus' defaults (Prism github / dracula).
+			expressiveCode: {
+				themes: ['dracula', 'github-light'],
+				styleOverrides: {
+					borderRadius: '0.4rem',
+					borderWidth: '0px',
+					codePaddingBlock: '1rem',
+					uiFontFamily: 'var(--sl-font)',
+					// Docusaurus-style grey panel in light mode (github-light is pure white).
+					codeBackground: ({ theme }) => (theme.type === 'dark' ? '#282a36' : '#f6f8fa'),
+					frames: {
+						frameBoxShadowCssValue: '0 1px 2px 0 rgba(0, 0, 0, 0.1)',
+						editorActiveTabIndicatorTopColor: 'transparent',
+					},
+				},
+			},
 			pagination: false,
 			components: {
 				MarkdownContent: './src/components/overrides/MarkdownContent.astro',
